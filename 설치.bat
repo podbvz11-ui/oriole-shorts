@@ -61,6 +61,10 @@ exit /b 0
 rem ---------------------------------------------------------------- 도우미
 :find_python
 set PY=
+rem 영상 처리 도구가 확실히 지원하는 버전(3.12·3.13)을 먼저 찾는다
+for %%v in (3.12 3.13 3.11 3.14 3.10) do (
+  py -%%v -c "import sys" >nul 2>nul && set "PY=py -%%v" && exit /b 0
+)
 py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul && set PY=py -3 && exit /b 0
 python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul && set PY=python && exit /b 0
 for %%v in (314 313 312 311 310) do (
