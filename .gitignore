@@ -1,0 +1,15 @@
+# 사용자 데이터·로그인·만든 영상은 절대 올리지 않는다
+data/
+.codex-home/
+config.json
+assets/
+bgm/
+sfx/
+fonts/
+node_modules/
+.venv/
+dist/
+__pycache__/
+*.pyc
+*.part
+*.log

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>꾀꼬리 쇼츠 — SOOP 다시보기로 쇼츠 만들기</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#" id="home-link"><span class="logo">꾀</span>꾀꼬리 쇼츠</a>
+  <div class="top-right">
+    <span class="pill" id="engine-pill">엔진 확인 중…</span>
+    <span class="pill" id="account-pill" hidden></span>
+    <button class="ghost small" id="login-btn" hidden>ChatGPT 로그인</button>
+    <button class="ghost small" id="logout-btn" hidden>로그아웃</button>
+  </div>
+</header>
+
+<main>
+  <!-- 엔진 없음 -->
+  <section id="view-noengine" class="view" hidden>
+    <div class="card center narrow">
+      <h1>PC 엔진을 실행해 주세요</h1>
+      <p class="muted">꾀꼬리 쇼츠는 영상 분석과 렌더링을 <b>내 PC</b>에서, AI는 <b>내 ChatGPT 계정</b>으로 처리해요. 영상과 계정 정보는 다른 서버로 가지 않아요.</p>
+      <p><a class="primary big-btn" id="engine-download" href="https://github.com/podbvz11-ui/oriole-shorts/releases/latest/download/oriole-shorts-engine.zip">⬇ PC 엔진 내려받기 (Windows)</a></p>
+      <ol class="steps">
+        <li>내려받은 zip 파일의 압축을 원하는 폴더에 풉니다.</li>
+        <li><code>쇼츠엔진.bat</code>을 더블클릭합니다. 처음 한 번은 필요한 도구(Node.js·Python·AI 연결 도구·영상 처리 도구)를 설치해요. 없는 도구는 설치할지 물어봐요. (몇 분 걸려요)</li>
+        <li>엔진 창이 켜져 있으면 이 페이지가 자동으로 연결돼요. 브라우저가 "로컬 네트워크 기기 접근"을 물으면 <b>허용</b>을 눌러 주세요.</li>
+        <li>오른쪽 위 <b>ChatGPT 계정 로그인</b>으로 내 ChatGPT 계정(Plus 등 구독)을 연결하면 끝이에요.</li>
+      </ol>
+      <p class="muted small">Windows 10/11 · 크롬 또는 엣지 브라우저를 권장해요. 다른 사람의 다시보기로 만든 쇼츠를 올릴 때는 저작권과 스트리머의 허락을 꼭 확인해 주세요. 이 도구는 SOOP의 공식 서비스가 아니에요.</p>
+      <p class="muted small">엔진 주소: <input id="engine-url" class="inline-input" spellcheck="false"> <button class="ghost small" id="engine-retry">다시 연결</button></p>
+      <p class="muted small" id="engine-error"></p>
+    </div>
+  </section>
+
+  <!-- 처음 화면 -->
+  <section id="view-home" class="view" hidden>
+    <div class="hero">
+      <h1>다시보기 주소만 넣으면<br><span class="accent">AI가 보고 듣고</span> 쇼츠를 만들어요</h1>
+      <p class="muted">GPT-6.3 Astra가 방송 화면과 소리, 시청자 채팅 반응을 함께 보고 재밌는 순간을 골라요. 세로 화면과 자막까지 자동으로 만들고, 직접 다듬을 수 있어요.</p>
+      <form id="new-form" class="url-form">
+        <input id="new-url" placeholder="https://vod.sooplive.com/player/123456789" autocomplete="off" spellcheck="false">
+        <button class="primary" id="new-btn">불러오기</button>
+      </form>
+      <p class="error" id="new-error"></p>
+      <p class="muted small">본인 방송이거나 허락받은 영상만 업로드하세요. 다른 사람의 방송을 무단으로 올리면 저작권 문제가 생길 수 있어요.</p>
+    </div>
+    <h2 class="section-title" id="recent-title" hidden>최근 작업</h2>
+    <div id="recent" class="recent-grid"></div>
+  </section>
+
+  <!-- 프로젝트 -->
+  <section id="view-project" class="view" hidden>
+    <div class="proj-head">
+      <img id="p-thumb" alt="">
+      <div class="proj-info">
+        <div class="muted small" id="p-meta"></div>
+        <h1 id="p-title"></h1>
+      </div>
+      <div class="proj-actions">
+        <select id="p-count" title="AI가 검토할 후보 수">
+          <option value="">후보 수: 자동</option>
+          <option value="5">후보 5곳</option>
+          <option value="10">후보 10곳</option>
+          <option value="15">후보 15곳</option>
+          <option value="20">후보 20곳</option>
+        </select>
+        <button class="primary" id="p-analyze">AI 하이라이트 찾기</button>
+        <button class="ghost" id="p-cancel" hidden>멈추기</button>
+        <button class="ghost danger small" id="p-delete" title="프로젝트 삭제">삭제</button>
+      </div>
+    </div>
+    <div class="topic-row">
+      <input id="p-topic" maxlength="200" placeholder="주제 (선택) — 예: 공포게임 하는 장면에서만 재밌는 부분 클립으로 만들어줘">
+      <i class="tip" data-tip="비워 두면 영상 전체에서 하이라이트를 찾아요. 주제를 적으면 AI가 먼저 다시보기 전체를 일정 간격으로 훑어보며(장면 + 그때 채팅) 주제에 맞는 구간만 고른 뒤, 그 구간 안에서만 재밌는 부분을 찾아 클립을 더해요. 긴 영상은 훑어보는 데 몇 분 더 걸려요. 같은 주제로 다시 찾으면 훑어본 결과를 재사용해요.">?</i>
+      <span class="muted small" id="p-topic-note"></span>
+    </div>
+    <div class="task" id="p-task" hidden>
+      <div class="task-row"><span id="p-step"></span><span class="muted" id="p-pct"></span></div>
+      <div class="bar"><div id="p-bar"></div></div>
+    </div>
+    <p class="error" id="p-error"></p>
+
+    <div class="workspace">
+      <div class="left">
+        <div class="player-wrap">
+          <video id="player" controls playsinline></video>
+          <div class="part-switch" id="part-switch" hidden></div>
+        </div>
+        <div class="timeline-wrap">
+          <canvas id="timeline" height="76"></canvas>
+          <div class="legend muted small"><span class="dot c-chat"></span>채팅 반응 <span class="dot c-vol"></span>소리 크기 <span class="dot c-clip"></span>클립 <span class="muted" id="t-now"></span></div>
+        </div>
+        <div class="tools">
+          <button class="ghost small" id="add-clip">＋ 지금 위치로 새 클립 (30초)</button>
+          <span class="muted small">타임라인을 클릭하면 그 시점으로 이동해요.</span>
+        </div>
+
+        <div id="editor" class="card editor" hidden>
+          <div class="editor-head">
+            <h2>클립 편집</h2>
+            <span class="badge" id="e-score"></span>
+            <button class="ghost danger small" id="e-delete">클립 삭제</button>
+          </div>
+          <p class="muted small" id="e-reason"></p>
+
+          <div class="grid2">
+            <label>제목 <input id="e-title" maxlength="40"></label>
+            <label>해시태그 <input id="e-tags" placeholder="띄어쓰기로 구분"></label>
+          </div>
+          <label>설명 <textarea id="e-desc" rows="2"></textarea></label>
+
+          <h3>구간</h3>
+          <div class="range-row">
+            <div class="time-box">
+              <span class="muted small">시작</span>
+              <input id="e-start" class="time-input">
+              <div class="nudge"><button data-n="start,-1">-1</button><button data-n="start,-0.2">-.2</button><button data-n="start,0.2">+.2</button><button data-n="start,1">+1</button></div>
+              <button class="ghost small" id="e-start-now">현재 위치로</button>
+            </div>
+            <div class="time-box">
+              <span class="muted small">끝</span>
+              <input id="e-end" class="time-input">
+              <div class="nudge"><button data-n="end,-1">-1</button><button data-n="end,-0.2">-.2</button><button data-n="end,0.2">+.2</button><button data-n="end,1">+1</button></div>
+              <button class="ghost small" id="e-end-now">현재 위치로</button>
+            </div>
+            <div class="time-box">
+              <span class="muted small">길이</span>
+              <b id="e-len"></b>
+              <button class="ghost small" id="e-play">▶ 구간 재생</button>
+            </div>
+          </div>
+
+          <h3>세로 화면 구성</h3>
+          <div class="seg-ctl" id="e-layout">
+            <button data-l="crop">가운데 자르기</button>
+            <button data-l="fit">전체 + 흐린 배경</button>
+            <button data-l="split">캠 + 게임 위아래</button>
+          </div>
+          <div class="layout-row">
+            <div class="frame-edit" id="frame-edit">
+              <img id="frame-img" alt="">
+              <div class="frame-loading muted small" id="frame-loading">장면 불러오는 중…</div>
+            </div>
+            <div class="preview-col">
+              <canvas id="preview" width="216" height="384"></canvas>
+              <span class="muted small">미리보기</span>
+            </div>
+          </div>
+          <p class="muted small" id="layout-help"></p>
+          <div class="grid2" id="split-ctl" hidden>
+            <label>위쪽(캠) 비율 <input type="range" id="e-split" min="0.25" max="0.6" step="0.01"></label>
+          </div>
+
+          <h3>위·아래 꾸미기 공간 <i class="tip" data-tip="영상 위나 아래에 캠·게임 화면과 따로 띠 공간을 만들어 로고 사진과 글자를 넣어요. 영상은 남은 공간에 맞춰 들어가요.">?</i></h3>
+          <div class="sub-ctl">
+            <label class="check"><input type="checkbox" id="b-on"> 공간 만들기</label>
+            <div class="seg-ctl small-seg" id="b-pos"><button data-v="top">위</button><button data-v="bottom">아래</button></div>
+            <label class="inline">높이 <input type="range" id="b-size" min="0.06" max="0.35" step="0.01"></label>
+            <button class="ghost small" id="b-all">모든 클립에 적용 <i class="tip" data-tip="지금 꾸미기 공간 설정을 이 방송의 모든 클립에 똑같이 넣고, 앞으로 새로 만드는 클립에도 기본으로 넣어요.">?</i></button>
+          </div>
+          <div id="b-body">
+            <div class="sub-ctl">
+              <span class="muted small">배경색</span>
+              <span class="color-pick" data-target="b-bg"></span>
+              <label class="check"><input type="checkbox" id="b-grad"> 그라데이션 <i class="tip" data-tip="위에서 아래로 두 가지 색이 자연스럽게 섞여요.">?</i></label>
+              <span class="color-pick" data-target="b-bg2" id="b-bg2-wrap"></span>
+            </div>
+            <div class="band-grid">
+              <div>
+                <div class="muted small">로고·사진 <i class="tip" data-tip="그림을 올리면 배경을 자동으로 지워요(누끼). 단색 배경 로고는 배경색을, 사람 사진은 얼굴을 찾아 사람만 남겨요. 한 번 올린 그림은 모든 방송에서 다시 쓸 수 있어요.">?</i></div>
+                <div class="assets" id="b-assets"></div>
+                <div class="sub-ctl">
+                  <label class="ghost-btn">＋ 그림 올리기<input type="file" id="b-upload" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden></label>
+                  <label class="check"><input type="checkbox" id="b-cutout"> 누끼(배경 지우기)</label>
+                  <span class="muted small" id="b-up-status"></span>
+                </div>
+                <div class="sub-ctl">
+                  <div class="seg-ctl small-seg" id="b-logo-pos"><button data-v="left">왼쪽</button><button data-v="center">가운데</button><button data-v="right">오른쪽</button></div>
+                  <label class="inline">크기 <input type="range" id="b-logo-size" min="0.3" max="1" step="0.05"></label>
+                </div>
+              </div>
+              <div>
+                <div class="muted small">글자 <i class="tip" data-tip="공간에 들어갈 글자예요. 줄바꿈(Enter)으로 두 줄까지 쓸 수 있어요. 채널 이름, 방송 시간, 한마디 등을 넣어 보세요.">?</i></div>
+                <textarea id="b-text" rows="2" maxlength="60" placeholder="예: 꾀꼬리 TV 매일 밤 9시"></textarea>
+                <div class="sub-ctl">
+                  <select id="b-font" title="글꼴"><option value="Malgun Gothic">맑은 고딕</option><option value="Gulim">굴림</option><option value="Dotum">돋움</option><option value="Batang">바탕</option><option value="Gungsuh">궁서</option></select>
+                  <select id="b-style" title="모양">
+                    <option value="outline">테두리</option><option value="plain">테두리 없음</option><option value="shadow">그림자</option><option value="box">상자</option><option value="neon">네온</option><option value="3d">입체</option>
+                  </select>
+                  <select id="b-anim" title="움직임">
+                    <option value="none">움직임 없음</option><option value="pop">튀어나오기</option><option value="marquee">흘러가기</option><option value="pulse">두근두근</option><option value="blink">깜빡임</option><option value="typing">한 글자씩</option>
+                  </select>
+                  <select id="b-align" title="정렬"><option value="auto">가운데 정렬</option><option value="left">왼쪽 정렬</option><option value="right">오른쪽 정렬</option></select>
+                  <i class="tip" data-tip="모양: 테두리·그림자·상자(글자 뒤 색 상자)·네온(빛나는 글자)·입체(두꺼운 그림자). 움직임: 흘러가기는 전광판처럼 옆으로 지나가요.">?</i>
+                </div>
+                <div class="sub-ctl">
+                  <span class="muted small">글자색</span><span class="color-pick" data-target="b-color"></span>
+                  <span class="muted small" id="b-outline-label">테두리·상자색</span><span class="color-pick" data-target="b-outline"></span>
+                </div>
+                <div class="sub-ctl">
+                  <label class="inline">크기 <input type="range" id="b-tsize" min="28" max="150" step="2"></label>
+                  <label class="inline">테두리 <input type="range" id="b-bord" min="0" max="16" step="1"></label>
+                  <label class="check"><input type="checkbox" id="b-bold"> 굵게</label>
+                  <label class="check"><input type="checkbox" id="b-italic"> 기울임</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <h3>자막</h3>
+          <div class="sub-ctl">
+            <label class="check"><input type="checkbox" id="e-subs"> 자막 넣기</label>
+            <label class="check"><input type="checkbox" id="e-showtitle"> 제목 표시</label>
+            <select id="e-style">
+              <option value="basic">흰 글씨 + 검은 테두리</option>
+              <option value="yellow">노란 글씨</option>
+              <option value="box">반투명 상자</option>
+            </select>
+            <button class="ghost small" id="e-gen-subs">AI 자막 만들기</button>
+            <span class="muted small" id="e-sub-status"></span>
+          </div>
+          <div class="sub-ctl">
+            <span class="muted small">글자색 <i class="tip" data-tip="말 자막의 글자색이에요. 아래 색을 누르거나, 색 상자로 고르거나, #FF8800 같은 색상 코드를 직접 넣을 수 있어요.">?</i></span>
+            <span class="color-pick" data-target="e-color" data-reset="1"></span>
+            <span class="muted small">테두리색</span>
+            <span class="color-pick" data-target="e-outline" data-reset="1"></span>
+          </div>
+          <div class="sub-ctl">
+            <label class="inline">비명·웃음 같은 소리 <select id="e-sounds">
+              <option value="literal">들리는 그대로 자막 (으아아악, 크하하하)</option>
+              <option value="off">자막으로 넣지 않기</option>
+            </select></label>
+            <i class="tip" data-tip="들리는 그대로: AI가 (비명)(웃음)처럼 설명하지 않고 실제로 들리는 소리를 '으아아아악', '끄아악', '크하하하'처럼 글자로 옮겨요. 이런 소리 자막은 더 크게 흔들리며 나와요. 바꾼 뒤에는 AI 자막을 다시 만들어야 해요.">?</i>
+          </div>
+          <div class="sub-ctl dyn-row">
+            <button class="ghost small accent-btn" id="e-dyn">🎬 AI 역동적 자막</button>
+            <label class="check"><input type="checkbox" id="e-dyn-on"> 역동적 자막 효과 넣기</label>
+            <i class="tip" data-tip="기본 자막과 따로 동작해요. AI가 소리를 듣고 말투·크기·감정(소리침·속삭임·신남·당황)과 화면 상황을 보고, 자막마다 크기·색·기울기·움직임(쾅! 흔들림, 속삭임, 한 글자씩, 옆에서 쓱, 빙글 등)을 따로 정해요. 끄면 원래 자막으로 돌아가요.">?</i>
+            <span class="muted small" id="e-dyn-status"></span>
+          </div>
+          <div class="sub-ctl">
+            <span class="muted small">자막 위치 <i class="tip" data-tip="말 자막을 어느 영역의 어디에 둘지 정해요. 캠+게임 화면이면 캠 쪽·게임 쪽을 따로 고를 수 있어요. 미리보기의 노란 점선 상자를 마우스로 끌어 세밀하게 옮길 수도 있어요.">?</i></span>
+            <select id="e-pos-panel">
+              <option value="">기본 위치</option>
+              <option value="screen">화면 전체</option>
+              <option value="cam">캠 화면</option>
+              <option value="game">게임 화면</option>
+            </select>
+            <div class="seg-ctl small-seg" id="e-pos-y"><button data-v="0.18">위</button><button data-v="0.5">가운데</button><button data-v="0.82">아래</button></div>
+            <span class="muted small" id="e-pos-info"></span>
+          </div>
+          <details class="box-set" id="e-boxes">
+            <summary>자막 상자 (투명도·넣기·빼기) <i class="tip" data-tip="모든 자막 종류마다 글자 뒤 네모 상자를 따로 정해요. 투명도 0%는 꽉 찬 상자, 100%는 상자가 안 보여요. '상자 빼기'나 100%로 하면 글자가 묻히지 않게 상자 색으로 테두리를 둘러요. 상자 색을 안 고르면 원래 모양의 색을 써요.">?</i></summary>
+            <div class="box-rows" id="e-box-rows"></div>
+            <div class="box-foot"><button class="ghost small" id="e-box-reset">모두 기본으로</button><button class="ghost small" id="e-box-all">이 설정을 모든 클립에 적용</button></div>
+          </details>
+          <div class="segments" id="e-segments"></div>
+          <button class="ghost small" id="e-add-seg" hidden>＋ 자막 추가</button>
+
+          <h3>쇼츠 편집</h3>
+          <div class="sub-ctl">
+            <label class="check"><input type="checkbox" id="x-on"> AI 쇼츠 편집 넣기</label>
+            <button class="ghost small" id="x-plan">AI 편집 만들기</button>
+            <i class="tip" data-tip="AI가 클립 전체를 보고 들으며 아래 항목을 한 번에 계획해요(약 20~30초). 직접 고친 뒤 다시 누르면 고친 내용은 AI 계획으로 바뀌어요.">?</i>
+            <span class="muted small" id="x-status"></span>
+          </div>
+          <div id="x-body">
+            <div class="opt-row" id="x-opts">
+              <label class="check"><input type="checkbox" data-opt="cuts"> 컷 편집 <i class="tip" data-tip="말 사이 늘어지는 공백·머뭇거림을 잘라 템포를 올려요(점프컷). 웃음 포인트의 정적은 남겨요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="zooms"> 줌 <i class="tip" data-tip="펀치라인·리액션 순간에 화면을 1.1~1.8배로 확 당겨요. 머리가 잘리지 않게 위쪽 여유를 둬요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="emphasis"> 강조 자막 <i class="tip" data-tip="자막 속 핵심 단어만 다른 색으로 칠해요. 자막 줄의 '강조' 칸과 색으로 고칠 수 있어요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="captions"> 효과·상황 자막 <i class="tip" data-tip="밈 문구('???', 'ㅋㅋㅋㅋ', '(정적)')와, 캠 속 사람·게임 캐릭터의 표정·자세를 보고 그 옆에 붙는 상황 자막('(죽은 거 아님)', '(로딩 중…)', '↓ 범인')이에요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="sfx"> 효과음 <i class="tip" data-tip="뿅·휙·띠링·띠용·쿵·짜잔·둥둥둥·끼익·물음표. 엔진이 직접 만든 소리라 저작권 걱정이 없어요. sfx 폴더에 같은 이름의 파일을 넣으면 그 소리로 바뀌어요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="effects"> 화면 효과 <i class="tip" data-tip="흔들림·번쩍·흑백·빨간 화면·흐림·집중선·글리치·어둡게. 캠+게임 화면이면 캠만, 게임만 따로 효과를 줄 수 있어요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="chats"> 시청자 채팅 <i class="tip" data-tip="스트리머가 시청자 채팅을 읽거나 대답하는 장면에서, 그 채팅을 '시청자 채팅' 말풍선으로 화면 왼쪽에 띄워요. 다시보기에 채팅 기록이 있을 때만 쓸 수 있어요. AI는 실제 채팅 기록에 있는 글만 골라요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="hook"> 훅 문구 <i class="tip" data-tip="첫 2초 화면 가운데 큰 글씨로 '끝까지 보게 만드는' 궁금증 문구를 띄워요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="outro"> 엔딩 문구 <i class="tip" data-tip="마지막 2초에 여운이 남는 한마디나 자연스러운 구독 유도 문구를 띄워요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="teaser"> 티저 <i class="tip" data-tip="가장 웃긴 1~3초를 맨 앞에 미리 보여 주고 '휙' 소리와 함께 본편으로 넘어가요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="progress"> 진행 바 <i class="tip" data-tip="화면 맨 아래에 영상이 얼마나 지났는지 보여 주는 막대가 차올라요. 끝까지 보게 만드는 효과가 있어요.">?</i></label>
+              <label class="check"><input type="checkbox" data-opt="bgm"> 배경 음악 <i class="tip" data-tip="shorts 폴더 안 bgm 폴더에 넣은 음악을 작게 깔아요. 말할 때는 자동으로 더 작아져요(더킹). 저작권 걱정 없는 음악만 넣으세요.">?</i></label>
+            </div>
+            <div class="grid2">
+              <label>훅 문구 (첫 2초 화면 가운데) <input id="x-hook" maxlength="20"></label>
+              <label>엔딩 문구 (마지막 2초) <input id="x-outro" maxlength="20"></label>
+            </div>
+            <div class="sub-ctl">
+              <span class="muted small">진행 바 색</span><span class="color-pick" data-target="x-bar"></span>
+              <label class="inline">배경 음악 <select id="x-bgm"></select></label>
+              <label class="inline">음악 크기 <input type="range" id="x-bgm-db" min="-40" max="-18" step="1"></label>
+              <button class="ghost small" id="x-bgm-refresh" title="bgm 폴더 다시 읽기">↻</button>
+            </div>
+            <div class="x-summary muted small" id="x-summary"></div>
+            <canvas id="x-track" height="64"></canvas>
+            <div class="legend muted small"><span class="dot c-cut"></span>잘라낼 곳 <span class="dot c-zoom"></span>줌 <span class="dot c-cap"></span>효과·상황 자막 <span class="dot c-sfx"></span>효과음 <span class="dot c-fx"></span>화면 효과 <span class="dot c-chat"></span>시청자 채팅 <span class="dot c-teaser"></span>티저</div>
+            <div class="add-row">
+              <span class="muted small add-label">직접 넣기 <i class="tip" data-tip="플레이어를 원하는 장면에 두고 누르면 지금 재생 위치에 들어가요. 넣은 뒤 아래 목록에서 길이·글자·모양을 고칠 수 있어요.">?</i></span>
+              <button class="ghost small" data-addx="cut">✂ 컷</button>
+              <button class="ghost small" data-addx="zoom">🔍 줌</button>
+              <button class="ghost small" data-addx="caption">💬 효과 자막</button>
+              <button class="ghost small" data-addx="situation">🗨 상황 자막</button>
+              <button class="ghost small" data-addx="sfx">🔊 효과음</button>
+              <button class="ghost small" data-addx="effect">✨ 화면 효과</button>
+              <button class="ghost small" data-addx="chat">💭 시청자 채팅</button>
+            </div>
+            <div class="chat-pick" id="x-chat-pick" hidden></div>
+            <div class="add-row ai-row">
+              <span class="muted small add-label">AI가 이 위치 보고 넣기 <i class="tip" data-tip="AI가 지금 재생 위치 앞뒤 몇 초를 직접 보고 들으며 그 순간에 어울리는 것을 골라 넣어요(약 10~20초). 이미 있는 항목과 겹치지 않게 넣어요.">?</i></span>
+              <button class="ghost small" data-aix="cut">✂ 컷</button>
+              <button class="ghost small" data-aix="zoom">🔍 줌</button>
+              <button class="ghost small" data-aix="caption">💬 효과 자막</button>
+              <button class="ghost small" data-aix="situation">🗨 상황 자막</button>
+              <button class="ghost small" data-aix="sfx">🔊 효과음</button>
+              <button class="ghost small" data-aix="effect">✨ 화면 효과</button>
+              <button class="ghost small" data-aix="chat">💭 시청자 채팅</button>
+              <button class="ghost small accent-btn" data-aix="all">🤖 알아서 전부</button>
+              <span class="muted small" id="x-ai-status"></span>
+            </div>
+            <div class="events" id="x-events"></div>
+          </div>
+
+          <div class="render-row">
+            <button class="primary big" id="e-render">쇼츠 만들기</button>
+            <div class="render-status" id="e-render-status"></div>
+          </div>
+          <div class="result" id="e-result" hidden>
+            <video id="result-video" controls playsinline></video>
+            <div class="result-side">
+              <a class="primary btn" id="e-download">mp4 내려받기</a>
+              <button class="ghost small" id="e-copy">제목·설명·해시태그 복사</button>
+              <p class="muted small" id="e-result-info"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="right">
+        <div class="list-head"><h2>클립</h2><span class="muted small" id="clip-count"></span><a class="ghost-btn small" id="zip-btn" hidden>⬇ 완성된 쇼츠 모두 받기</a></div>
+        <div class="combo-bar">
+          <button class="ghost small" id="combo-pick">🎞 여러 클립으로 쇼츠 하나 만들기</button>
+          <i class="tip" data-tip="클립 여러 개를 골라 순서대로 이어 붙여 쇼츠 하나로 만들어요. 각 클립은 자기 자막·효과·편집 그대로 들어가고, 제목과 진행 바는 모음 전체에 한 번만 나와요. 클립 사이 전환(번쩍·어둡게·휙 소리)을 고를 수 있어요.">?</i>
+          <div class="combo-picking" id="combo-picking" hidden>
+            <span class="small" id="combo-picked">클립을 누르는 순서대로 들어가요</span>
+            <button class="primary small" id="combo-make" disabled>모음 만들기</button>
+            <button class="ghost small" id="combo-cancel">취소</button>
+          </div>
+        </div>
+        <div id="clips" class="clips"></div>
+        <div id="combos" class="combos"></div>
+        <details id="rejected" class="rejected" hidden>
+          <summary class="muted small">AI가 제외한 후보</summary>
+          <div id="rejected-list"></div>
+        </details>
+      </aside>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

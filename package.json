@@ -1,0 +1,18 @@
+{
+  "name": "oriole-shorts",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SOOP 다시보기로 쇼츠를 만드는 PC 엔진 + 웹 화면 (GPT-6.3 Astra, 사용자 본인 ChatGPT 계정)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node engine/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "pack": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && git archive --format=zip -o dist/oriole-shorts-engine.zip --prefix=oriole-shorts/ HEAD engine web package.json 설치.bat 쇼츠엔진.bat 사용법.md README.md"
+  },
+  "dependencies": {
+    "@openai/codex": "0.178.0"
+  }
+}
