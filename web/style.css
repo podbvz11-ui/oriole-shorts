@@ -289,3 +289,6 @@ label.inline input[type=range] { width: 110px; }
 
 /* 엔진 내려받기 */
 .big-btn { display: inline-block; padding: 12px 22px; border-radius: 10px; font-size: 16px; font-weight: 700; text-decoration: none; margin: 8px 0 4px; }
+
+/* 로컬 네트워크 접근 허용 안내 */
+.lna-hint { text-align: left; margin: 10px 0 14px; padding: 12px 14px; border-radius: 10px; background: #2a2410; border: 1px solid #6b5a1a; line-height: 1.6; }

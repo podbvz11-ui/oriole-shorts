@@ -116,7 +116,19 @@ $('#logout-btn').onclick = async () => {
 
 // ------------------------------------------------------------ 화면 이동
 async function route() {
-  if (!S.status && !(await checkEngine(true))) {
+  // 공개 사이트에서는 브라우저가 "로컬 네트워크 접근" 허용을 물어보는 동안 연결이 멈춰 있다 → 잠시 뒤 안내를 보여 준다
+  let waiting = null
+  if (!S.status && !servedByEngine) waiting = setTimeout(() => {
+    if (S.status) return
+    $('#engine-url').value = ENGINE
+    $('#lna-hint').hidden = false
+    $('#engine-pill').textContent = '연결 허용 기다리는 중'
+    show('noengine')
+  }, 1500)
+  const ok = S.status || await checkEngine(true)
+  clearTimeout(waiting)
+  if (!ok) {
+    $('#lna-hint').hidden = servedByEngine
     $('#engine-url').value = ENGINE || location.origin
     show('noengine')
     return
