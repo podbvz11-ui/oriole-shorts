@@ -1,7 +1,7 @@
 {
   "name": "oriole-shorts",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "SOOP 다시보기로 쇼츠를 만드는 PC 엔진 + 웹 화면 (GPT-6.3 Astra, 사용자 본인 ChatGPT 계정)",
   "type": "module",
   "engines": {

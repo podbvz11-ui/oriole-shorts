@@ -111,6 +111,15 @@ export function bandArea(clip) {
   return {bh, vy0: b.pos === 'top' ? bh : 0, vh: H - bh, pos: b.pos === 'top' ? 'top' : 'bottom'}
 }
 
+// 위아래 분할에서 원본 위치가 캠 쪽인지. 캠 바로 바깥(머리 위에 붙인 자막 등)도 캠으로 보고 캠 안으로 당긴 위치를 준다
+export function camPoint(clip, x, y) {
+  const cam = clip.layout === 'split' && clip.cam
+  if (!cam) return null
+  const mx = cam.w * 0.25, my = cam.h * 0.25
+  if (x < cam.x - mx || x > cam.x + cam.w + mx || y < cam.y - my || y > cam.y + cam.h + my) return null
+  return [clamp(x, cam.x, cam.x + cam.w), clamp(y, cam.y, cam.y + cam.h)]
+}
+
 // 원본 화면 위치(0~1) → 출력 화면 위치 (줌은 무시한 대략값). 원본은 16:9로 본다
 export function srcToOut(clip, x, y) {
   const {vy0, vh} = bandArea(clip)
@@ -123,9 +132,9 @@ export function srcToOut(clip, x, y) {
   }
   if (clip.layout === 'split' && clip.cam) {
     const top = Math.round((clip.split_ratio ?? 0.4) * vh)
-    const cam = clip.cam
-    const inCam = x >= cam.x && x <= cam.x + cam.w && y >= cam.y && y <= cam.y + cam.h
-    const [r, oy0, oh] = inCam ? [cam, vy0, top] : [clip.game || {x: 0, y: 0, w: 1, h: 1}, vy0 + top, vh - top]
+    const cp = camPoint(clip, x, y)
+    if (cp) [x, y] = cp
+    const [r, oy0, oh] = cp ? [clip.cam, vy0, top] : [clip.game || {x: 0, y: 0, w: 1, h: 1}, vy0 + top, vh - top]
     const q = region(r, W, oh)
     return [(x - q.rx) / q.rw * W, oy0 + (y - q.ry) / q.rh * oh]
   }
@@ -137,6 +146,23 @@ export function srcToOut(clip, x, y) {
   const cw = Math.min(1, (W / vh) / SA) // 세로로 자른 폭 (원본 폭 대비)
   const left = clamp((clip.crop_x ?? 0.5) - cw / 2, 0, 1 - cw)
   return [(x - left) / cw * W, vy0 + y * vh]
+}
+
+// 원본 위치(0~1)의 대상이 쇼츠 화면에 실제로 보이는지. 보이면 출력 좌표와 그 대상이 있는 영역 [y0, 높이],
+// 잘려 나가 안 보이면 null (위아래 분할에서 게임 화면 양옆이 잘리는 경우 등)
+export function srcVisible(clip, x, y) {
+  const [ox, oy] = srcToOut(clip, x, y)
+  const {vy0, vh} = bandArea(clip)
+  let [y0, h] = [vy0, vh]
+  if (clip.layout === 'split' && clip.cam) {
+    ;[y0, h] = panelRect(clip, camPoint(clip, x, y) ? 'cam' : 'game')
+  } else if (clip.layout === 'fit') {
+    const fh = W / (16 / 9)
+    y0 = vy0 + (clip.fit_y ?? 0.5) * (vh - fh); h = fh
+  }
+  const mx = W * 0.03, my = h * 0.03 // 가장자리에 살짝 걸친 정도는 보이는 것으로
+  if (ox < -mx || ox > W + mx || oy < y0 - my || oy > y0 + h + my) return null
+  return {x: ox, y: oy, y0, h}
 }
 
 // 소리 자막(으아아악·크하하하): 크게 튀어나오며 흔들린다
@@ -412,16 +438,22 @@ export function buildAss(clip, tl = buildTimeline(clip), {font, reserveTitle} = 
     const color = hexColor(c.color) ? `{\\1c${assColor(c.color)}}` : ''
     const t = wrap(c.text, ['note', 'thought', 'label'].includes(c.style) ? 12 : 9)
     let an = 5, x = 540, y
-    if (c.x >= 0 && c.y >= 0 && c.x <= 1 && c.y <= 1) {
-      // 글자 아래쪽 가운데를 대상 바로 위에 둔다 (화면 밖으로 안 나가게)
-      const [ox, oy] = srcToOut(clip, c.x, c.y)
-      an = 2; x = Math.round(clamp(ox, 200, W - 200)); y = Math.round(clamp(oy - 12, vy0 + 160, vy0 + vh - 40))
-    } else if (split && (c.area === 'cam' || c.area === 'game')) {
+    const size = CAPTION_SIZE[style] || 120
+    // 대상(캐릭터 등)이 쇼츠 화면 안에 실제로 보일 때만 그 옆에 붙인다. 잘려서 안 보이면 영역 기본 위치로
+    const seen = c.x >= 0 && c.y >= 0 && c.x <= 1 && c.y <= 1 ? srcVisible(clip, c.x, c.y) : null
+    const area = c.area === 'cam' || c.area === 'game' ? c.area
+      : split && c.x >= 0 && c.y >= 0 ? (camPoint(clip, c.x, c.y) ? 'cam' : 'game') : null
+    if (seen) {
+      // 글자 아래쪽 가운데를 대상 바로 위에 둔다 (대상이 있는 영역 밖으로 안 나가게)
+      const lines = t.split('\n').length
+      const top = Math.max(vy0, seen.y0) + Math.min(lines * size * 1.15 + 20, seen.h * 0.6)
+      an = 2; x = Math.round(clamp(seen.x, 200, W - 200)); y = Math.round(clamp(seen.y - 12, top, Math.min(vy0 + vh, seen.y0 + seen.h) - 30))
+    } else if (split && area) {
       // 캠·게임 영역을 골랐으면 그 영역 안의 위·가운데·아래
-      const [y0, h] = panelRect(clip, c.area)
+      const [y0, h] = panelRect(clip, area)
       y = Math.round(y0 + (POS_K[c.pos] ?? 0.2) * h)
     } else y = Y(POS_Y[c.pos] || POS_Y.top)
-    const box = textBox(t, CAPTION_SIZE[style] || 120, CAPTION_PAD[style] || 12)
+    const box = textBox(t, size, CAPTION_PAD[style] || 12)
     for (const [a, b] of tl.spans(c.start, c.end, {teaserToo: false}))
       put(2, a, b, style, {an, x, y, ...box, prio: 4, text: (px, py) => `{\\an${an}\\pos(${px},${py})}` + captionTags(c.style) + color + esc(t)})
   }

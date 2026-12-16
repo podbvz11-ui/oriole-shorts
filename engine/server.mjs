@@ -12,7 +12,7 @@ import zlib from 'node:zlib'
 import {AI} from './ai.mjs'
 import {soopFetch} from './vod.mjs'
 
-export const VERSION = '0.1.0'
+export const VERSION = '0.1.1'
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = path.join(ROOT, 'web')
 const CONFIG_FILE = path.join(ROOT, 'config.json')

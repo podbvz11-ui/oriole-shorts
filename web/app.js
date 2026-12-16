@@ -1326,17 +1326,37 @@ $('#e-box-rows').addEventListener('click', e => {
   if (k && f === 'reset') setBox(k, null)
 })
 $('#e-box-reset').onclick = () => { patchClip({boxes: null}, 0); fillBoxes(currentClip()); drawPreview() }
+// 자막 모양(글꼴·색·테두리·위치·소리 자막)과 자막 상자 설정을 다른 클립에도 똑같이
+const SUB_LOOK = ['sub_style', 'sub_color', 'sub_outline', 'sub_sounds', 'sub_pos', 'boxes']
 $('#e-box-all').onclick = async () => {
   const c = currentClip()
   const others = S.project.clips.filter(x => x.id !== c.id)
   if (!others.length) return toast('다른 클립이 없어요.')
-  if (!confirm(`이 클립의 자막 상자 설정을 다른 클립 ${others.length}개에도 똑같이 적용할까요?`)) return
+  if (!confirm(`이 클립의 자막 모양(글꼴·색·테두리·위치)과 자막 상자 설정을 다른 클립 ${others.length}개에도 똑같이 적용할까요?`)) return
   await flushSave()
-  let ok = 0
+  const body = Object.fromEntries(SUB_LOOK.map(k => [k, c[k] ?? null]))
+  const done = []
   for (const x of others) {
-    try { await api(`/api/projects/${S.project.id}/clips/${x.id}`, {method: 'PATCH', body: {boxes: c.boxes || null}}); x.boxes = structuredClone(c.boxes || null); ok++ } catch {}
+    try { await api(`/api/projects/${S.project.id}/clips/${x.id}`, {method: 'PATCH', body}); Object.assign(x, structuredClone(body)); done.push(x) } catch {}
   }
-  toast(`클립 ${ok}개에 적용했어요. 이미 만든 쇼츠는 다시 만들어야 바뀌어요.`, 4000)
+  await afterApplyAll([c, ...done], `클립 ${done.length}개에 적용했어요.`)
+}
+
+// 모든 클립에 적용한 뒤: 이미 완성된 쇼츠는 새 설정으로 다시 만들어야 바뀐다 → 한 번에 다시 만들기
+async function afterApplyAll(clips, msg) {
+  renderClips()
+  const made = clips.filter(x => x.render?.status === 'done' || x.render?.status === 'error')
+  if (!made.length) return toast(msg, 3000)
+  if (!confirm(`${msg}\n\n이미 완성된 쇼츠 ${made.length}개는 다시 만들어야 새 설정이 들어가요. 지금 다시 만들까요?`))
+    return toast('완성된 쇼츠는 "다시 만들기"를 눌러야 새 설정으로 바뀌어요.', 4500)
+  let ok = 0
+  for (const x of made) {
+    try { Object.assign(x, await api(`/api/projects/${S.project.id}/clips/${x.id}/render`, {method: 'POST'})); ok++ } catch (e) { toast(e.message) }
+  }
+  renderClips()
+  const cur = currentClip()
+  if (cur) refreshEditorStatus(cur)
+  toast(`쇼츠 ${ok}개를 다시 만들고 있어요.`, 3000)
 }
 onPick('e-color', h => { patchClip({sub_color: h}, 300); drawPreview() })
 onPick('e-outline', h => { patchClip({sub_outline: h}, 300); drawPreview() })
@@ -1463,7 +1483,8 @@ $('#b-all').onclick = async () => {
     const band = c.band ? bandOf(c) : null
     const r = await api(`/api/projects/${S.project.id}/band-all`, {method: 'POST', body: {band}})
     for (const k of S.project.clips) k.band = band ? structuredClone(band) : null
-    toast(`클립 ${r.count}개에 적용했어요.`)
+    drawPreview()
+    await afterApplyAll(S.project.clips, `클립 ${r.count}개에 적용했어요.`)
   } catch (e) { toast(e.message) }
 }
 
